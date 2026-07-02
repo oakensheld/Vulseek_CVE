@@ -1,0 +1,95 @@
+{
+  "id": "candidate-7ebcb5",
+  "functionId": null,
+  "title": "Department create path does not revalidate parent scope",
+  "description": "SysDeptController.addSave accepts a request-supplied SysDept parentId and forwards it to deptService.insertDept without calling checkDeptDataScope. The GET add handler rewrites parentId for non-admins, but that protection is not repeated on the POST path, so a crafted create request can target a parent department outside the caller's scoped tree and let insertDept derive ancestors from it.",
+  "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysDeptController.java",
+  "line": 77,
+  "vulnerabilityType": "authorization bypass",
+  "confidence": 0.9,
+  "score": 0.88,
+  "claim": "The department create action trusts the submitted parentId and does not enforce the same data-scope gate used by edit/remove, so the creation sink can be pointed at an unauthorized parent department.",
+  "rootCauseKey": "dept-create-missing-parent-data-scope-check",
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "code",
+      "summary": "The GET add handler rewrites parentId for non-admins, showing that parent selection is intended to be scope constrained.",
+      "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysDeptController.java",
+      "line": 60,
+      "symbol": "SysDeptController/add",
+      "command": null,
+      "artifactPath": null,
+      "observation": "Non-admin callers have parentId replaced with their own deptId before the form is populated.",
+      "supports": [
+        "parent department is a security-sensitive selection",
+        "UI-side restriction exists only in the GET flow"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Shows the controller already treats parentId as something that should be constrained."
+    },
+    {
+      "id": "e2",
+      "kind": "code",
+      "summary": "addSave forwards the submitted department object directly to insertDept without any checkDeptDataScope call.",
+      "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysDeptController.java",
+      "line": 77,
+      "symbol": "SysDeptController/addSave",
+      "command": null,
+      "artifactPath": null,
+      "observation": "The POST route only checks department-name uniqueness and then calls deptService.insertDept(dept).",
+      "supports": [
+        "missing scope revalidation on the mutation path",
+        "request-supplied parentId reaches the service"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Identifies the exact missing check on the write path."
+    },
+    {
+      "id": "e3",
+      "kind": "code",
+      "summary": "insertDept derives ancestors from the selected parent record and inserts the new department with that lineage.",
+      "filePath": "ruoyi-system/src/main/java/com/ruoyi/system/service/impl/SysDeptServiceImpl.java",
+      "line": 193,
+      "symbol": "SysDeptServiceImpl/insertDept",
+      "command": null,
+      "artifactPath": null,
+      "observation": "The service loads deptMapper.selectDeptById(dept.getParentId()), checks only the parent status, then sets ancestors and inserts the row.",
+      "supports": [
+        "parentId is used as a trust boundary into persistence",
+        "service does not compensate for missing scope check"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Confirms the creation sink uses the submitted parent directly."
+    },
+    {
+      "id": "e4",
+      "kind": "code",
+      "summary": "The controller does apply checkDeptDataScope for edit and remove, highlighting that create is the inconsistent branch.",
+      "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysDeptController.java",
+      "line": 94,
+      "symbol": "SysDeptController/edit",
+      "command": null,
+      "artifactPath": null,
+      "observation": "Edit, editSave, and remove all call deptService.checkDeptDataScope(deptId) before mutating an existing department.",
+      "supports": [
+        "inconsistent authorization handling within the same controller",
+        "create path is the outlier"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Strengthens the comparison against the protected mutation paths."
+    }
+  ],
+  "attackerControl": "Authenticated department editor can submit parentId and other SysDept fields in the create request.",
+  "affectedSink": "sys_dept insert path and derived ancestors lineage for the created department",
+  "preconditions": [
+    "Caller has system:dept:add permission.",
+    "Caller is not a full administrator or otherwise should be constrained to a subset of departments.",
+    "The attacker can submit a crafted POST body rather than relying on the GET form."
+  ],
+  "quickDisproofAttempt": "If deployment policy grants system:dept:add only to users who may create departments anywhere in the tree, the practical impact is lower; the POST handler still does not enforce the parent scope that the GET handler implies.",
+  "needsFuzzing": false,
+  "needsManualAnalysis": true,
+  "status": "pending",
+  "currentStage": "analyzing"
+}

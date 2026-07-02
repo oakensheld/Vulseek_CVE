@@ -1,0 +1,96 @@
+{
+  "id": "candidate-e6421d",
+  "functionId": null,
+  "title": "Public registration binds and persists extra SysUser fields without a server-side allowlist",
+  "description": "The registration controller accepts a full `SysUser` object from the browser, checks only the registration flag, captcha, username uniqueness, and password/login length, and then forwards the object to `SysRegisterService.register()`. That service normalizes only a few fields (`userName`, `salt`, `password`, `pwdUpdateDate`) before calling `registerUser()`, and the underlying `insertUser` mapper persists any non-empty `deptId`, `email`, `phonenumber`, `sex`, `avatar`, `status`, and `remark` values that were present in the request. Because the browser form only exposes a small subset of fields, this is a concrete mass-assignment boundary that deserves deeper analysis for unexpected account attributes or privilege-state manipulation.",
+  "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysRegisterController.java",
+  "line": 35,
+  "vulnerabilityType": "mass assignment",
+  "confidence": 0.78,
+  "score": 0.81,
+  "claim": "The public registration endpoint trusts the bound SysUser object and writes extra user attributes that are not present in the visible registration form.",
+  "rootCauseKey": "public-registration-mass-assignment",
+  "targetId": "ruoyi-admin-register",
+  "targetKind": "controller-action",
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "code",
+      "summary": "The controller accepts a SysUser directly from POST /register and only checks a config flag before delegating to the registration service.",
+      "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysRegisterController.java",
+      "line": 35,
+      "symbol": "SysRegisterController/ajaxRegister",
+      "command": null,
+      "artifactPath": null,
+      "observation": "No field allowlist or server-side reset is applied to the bound user object before registration.",
+      "supports": [
+        "The browser-facing registration action is a direct object-binding sink.",
+        "Any extra posted SysUser fields survive into the service layer."
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Indicates the controller itself does not narrow the input surface."
+    },
+    {
+      "id": "e2",
+      "kind": "code",
+      "summary": "The registration service only normalizes a few fields and then passes the same object through to user creation.",
+      "filePath": "ruoyi-framework/src/main/java/com/ruoyi/framework/shiro/service/SysRegisterService.java",
+      "line": 35,
+      "symbol": "SysRegisterService/register",
+      "command": null,
+      "artifactPath": null,
+      "observation": "register() sets pwdUpdateDate, userName, salt, and password, but it does not clear or constrain other writable SysUser properties before calling registerUser(user).",
+      "supports": [
+        "The service does not implement an input whitelist.",
+        "Attribute values supplied by the caller can flow unchanged into persistence."
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Strengthens the mass-assignment hypothesis by showing the service trusts the incoming object."
+    },
+    {
+      "id": "e3",
+      "kind": "code",
+      "summary": "The insertUser mapper persists multiple optional user attributes from the supplied object.",
+      "filePath": "ruoyi-system/src/main/resources/mapper/system/SysUserMapper.xml",
+      "line": 208,
+      "symbol": "SysUserMapper/insertUser",
+      "command": null,
+      "artifactPath": null,
+      "observation": "The insert statement includes optional columns for deptId, userType, email, avatar, phonenumber, sex, status, and remark when those properties are non-empty.",
+      "supports": [
+        "The sink accepts more than just username/password.",
+        "A crafted request can influence the stored account record shape."
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Shows the persistence layer will store attacker-supplied extras if they are present."
+    },
+    {
+      "id": "e4",
+      "kind": "code",
+      "summary": "The HTML registration form only exposes a small set of fields, so extra writable properties are not part of the intended browser flow.",
+      "filePath": "ruoyi-admin/src/main/resources/templates/register.html",
+      "line": 41,
+      "symbol": "register.html/registerForm",
+      "command": null,
+      "artifactPath": null,
+      "observation": "The form contains username, password, confirmPassword, captcha, and acceptTerm controls, but no explicit controls for deptId, status, avatar, or other optional SysUser fields.",
+      "supports": [
+        "Additional properties would have to be injected outside the normal UI controls.",
+        "The browser-facing contract is narrower than the server-side binding contract."
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Helps distinguish intended form input from hidden mass-assignment fields."
+    }
+  ],
+  "attackerControl": "SysUser form fields submitted to POST /register, including fields not shown in the visible registration form.",
+  "affectedSink": "sys_user insert path and the persisted account attributes written during public registration.",
+  "preconditions": [
+    "The registration feature flag allows /register submissions.",
+    "The attacker can submit a crafted registration POST with extra SysUser fields."
+  ],
+  "quickDisproofAttempt": "Confirm whether Spring binding is constrained by an explicit allowlist or whether the frontend and backend both reject extra form fields. If not, the extra SysUser properties remain reachable through mass assignment.",
+  "needsFuzzing": false,
+  "needsManualAnalysis": true,
+  "status": "pending",
+  "currentStage": "analyzing"
+}

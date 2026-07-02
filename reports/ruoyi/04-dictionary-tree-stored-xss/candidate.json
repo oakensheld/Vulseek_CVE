@@ -1,0 +1,78 @@
+{
+  "id": "candidate-9a1345",
+  "functionId": null,
+  "title": "Dictionary tree labels render unescaped database content as HTML",
+  "description": "SysDictTypeServiceImpl.transDictName concatenates dictName and dictType directly into a markup-like string, and the shared zTree wrapper initializes nodes with nameIsHTML enabled. That combination lets persisted dictionary fields flow into the admin tree label sink without escaping or encoding.",
+  "filePath": "ruoyi-system/src/main/java/com/ruoyi/system/service/impl/SysDictTypeServiceImpl.java",
+  "line": 253,
+  "vulnerabilityType": "stored XSS",
+  "confidence": 0.94,
+  "score": 0.91,
+  "claim": "The dictionary tree render helper builds HTML from dictName and dictType with raw string concatenation, while the tree widget configuration renders node names as HTML, so attacker-controlled dictionary content reaches the UI sink without escaping.",
+  "rootCauseKey": "dict-tree-label-html-render-without-escaping",
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "code",
+      "summary": "transDictName appends dictName and dictType directly into a string containing markup entities.",
+      "filePath": "ruoyi-system/src/main/java/com/ruoyi/system/service/impl/SysDictTypeServiceImpl.java",
+      "line": 253,
+      "symbol": "SysDictTypeServiceImpl/transDictName",
+      "command": null,
+      "artifactPath": null,
+      "observation": "The helper returns \"(\" + dictName + \")&nbsp;&nbsp;&nbsp;\" + dictType with no escaping or sanitization.",
+      "supports": [
+        "raw database-to-UI string assembly",
+        "no server-side encoding before render"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Shows the source values are preserved verbatim rather than encoded."
+    },
+    {
+      "id": "e2",
+      "kind": "code",
+      "summary": "selectDictTree assigns the concatenated string to the Ztree name field used by the tree widget.",
+      "filePath": "ruoyi-system/src/main/java/com/ruoyi/system/service/impl/SysDictTypeServiceImpl.java",
+      "line": 235,
+      "symbol": "SysDictTypeServiceImpl/selectDictTree",
+      "command": null,
+      "artifactPath": null,
+      "observation": "The render helper output is placed into ztree.setName(transDictName(dict)) for every normal dictionary type.",
+      "supports": [
+        "reachable render path",
+        "database content flows into the tree label"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Connects the concatenation helper to the UI-facing tree response."
+    },
+    {
+      "id": "e3",
+      "kind": "code",
+      "summary": "The shared tree initializer sets nameIsHTML to true, which tells zTree to interpret node names as HTML.",
+      "filePath": "ruoyi-admin/src/main/resources/static/ruoyi/js/ry-ui.js",
+      "line": 1413,
+      "symbol": "$.tree.init",
+      "command": null,
+      "artifactPath": null,
+      "observation": "The default tree wrapper explicitly enables HTML handling for node names before loading the dictionary tree data.",
+      "supports": [
+        "HTML-capable sink",
+        "no automatic escaping in the consumer"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Confirms the client-side sink consumes the name field as HTML rather than plain text."
+    }
+  ],
+  "attackerControl": "Authenticated admin-controlled dictionary fields dictName and dictType stored in the database.",
+  "affectedSink": "zTree node name rendering in the dictionary tree dialog",
+  "preconditions": [
+    "The attacker can create or edit dictionary types.",
+    "The rendered tree is opened in the admin UI.",
+    "The zTree wrapper retains nameIsHTML=true for this flow."
+  ],
+  "quickDisproofAttempt": "If dictionary names and types are strictly server-validated to reject any HTML-significant characters before persistence, the sink becomes less interesting; the service code itself does not perform that check.",
+  "needsFuzzing": false,
+  "needsManualAnalysis": true,
+  "status": "pending",
+  "currentStage": "analyzing"
+}

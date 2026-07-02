@@ -1,0 +1,104 @@
+{
+  "route": null,
+  "exit": false,
+  "output": {
+    "id": "a4e33593",
+    "result": "true",
+    "summary": "The menu tree formatter concatenates `row.icon` into an `<i class=\"...\">` string, the tree-table plugin injects formatter output with `.html(...)`, and the menu CRUD path persists `SysMenu.icon` without a server-side allowlist. The XSS wrapper strips tags but does not perform attribute-safe encoding.",
+    "confidence": 0.98,
+    "score": 0.93,
+    "reportPath": "/task/01_verify_report.md",
+    "runtimeSeconds": null,
+    "evidenceBundle": [
+      {
+        "id": "v1",
+        "kind": "code",
+        "summary": "The menu formatter concatenates `row.icon` directly into an HTML attribute and returns raw HTML.",
+        "filePath": "ruoyi-admin/src/main/resources/templates/system/menu/menu.html",
+        "line": 81,
+        "symbol": null,
+        "command": null,
+        "artifactPath": null,
+        "observation": "The formatter returns `'<i class=\"' + row.icon + '\"></i> <span class=\"nav-label\">' + row.menuName + '</span>'` when an icon is present.",
+        "supports": [
+          "row.icon reaches an HTML attribute sink without encoding",
+          "the renderer emits HTML rather than plain text"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Primary sink evidence."
+      },
+      {
+        "id": "v2",
+        "kind": "code",
+        "summary": "The tree-table plugin inserts formatter output with `.html(...)`.",
+        "filePath": "ruoyi-admin/src/main/resources/static/ajax/libs/bootstrap-table/extensions/tree/bootstrap-table-tree.js",
+        "line": 597,
+        "symbol": null,
+        "command": null,
+        "artifactPath": null,
+        "observation": "`$td.html(column.formatter.call(this, ...))` means formatter output is parsed as HTML by the browser.",
+        "supports": [
+          "formatter output is browser-parsed HTML",
+          "the sink is not downgraded to text"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Confirms the renderer consumes the unsafe string as HTML."
+      },
+      {
+        "id": "v3",
+        "kind": "code",
+        "summary": "Menu create/edit handlers persist the full `SysMenu` object after basic checks.",
+        "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysMenuController.java",
+        "line": 103,
+        "symbol": "SysMenuController/addSave",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The add/edit endpoints accept `@Validated SysMenu menu`, check only menu-name uniqueness, and call `menuService.insertMenu(menu)` / `updateMenu(menu)`.",
+        "supports": [
+          "attacker-controlled `icon` can be stored",
+          "no icon-specific server-side allowlist appears here"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Shows the source side of the source-to-sink path."
+      },
+      {
+        "id": "v4",
+        "kind": "code",
+        "summary": "`SysMenu` defines `icon` as a plain field with no validation annotation.",
+        "filePath": "ruoyi-common/src/main/java/com/ruoyi/common/core/domain/entity/SysMenu.java",
+        "line": 52,
+        "symbol": "SysMenu",
+        "command": null,
+        "artifactPath": null,
+        "observation": "`icon` has a getter/setter but no `@Pattern`, `@Size`, or allowlist constraint.",
+        "supports": [
+          "server-side model does not restrict icon content"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Supports the claim that arbitrary icon strings can persist."
+      },
+      {
+        "id": "v5",
+        "kind": "code",
+        "summary": "The XSS request wrapper strips tags but does not perform HTML-attribute encoding.",
+        "filePath": "ruoyi-common/src/main/java/com/ruoyi/common/xss/XssHttpServletRequestWrapper.java",
+        "line": 23,
+        "symbol": "XssHttpServletRequestWrapper/getParameterValues",
+        "command": null,
+        "artifactPath": null,
+        "observation": "Parameter values are passed through `EscapeUtil.clean(...).trim()`, which removes HTML tags rather than encoding attribute-breaking quotes.",
+        "supports": [
+          "the request filter is not a context-aware HTML encoder",
+          "quote-based attribute breakout remains plausible"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Narrowly addresses the likely counterargument."
+      }
+    ],
+    "residualUncertainty": [
+      "The icon picker UI may guide normal inputs, but the server-side path accepts arbitrary icon strings and the browser sink remains raw.",
+      "The XSS filter applies generic cleaning, not attribute-safe encoding."
+    ],
+    "status": "completed"
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "route": null,
+  "exit": false,
+  "output": {
+    "id": "547ba6f4",
+    "result": "true",
+    "summary": "GET /system/dept/add constrains parentId for non-admins, POST /system/dept/add does not repeat checkDeptDataScope, and insertDept uses the submitted parentId to derive ancestors.",
+    "confidence": 0.97,
+    "score": 8.5,
+    "reportPath": "/task/01_verify_report.md",
+    "runtimeSeconds": null,
+    "evidenceBundle": [
+      {
+        "id": "v1",
+        "kind": "code",
+        "summary": "GET add rewrites parentId for non-admins.",
+        "filePath": "/workspace/repo/ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysDeptController.java",
+        "line": 62,
+        "symbol": "SysDeptController/add",
+        "command": null,
+        "artifactPath": null,
+        "observation": "Non-admin callers have parentId replaced with their own deptId before the form is populated.",
+        "supports": [
+          "parentId is intended to be scope constrained"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Shows the controller already treats parent selection as security-sensitive."
+      },
+      {
+        "id": "v2",
+        "kind": "code",
+        "summary": "POST addSave omits data-scope validation before insert.",
+        "filePath": "/workspace/repo/ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysDeptController.java",
+        "line": 77,
+        "symbol": "SysDeptController/addSave",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The method checks department-name uniqueness, sets createBy, and calls deptService.insertDept(dept) without checkDeptDataScope.",
+        "supports": [
+          "missing server-side revalidation on create",
+          "request-supplied parentId reaches the service"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Directly supports the missing-check claim."
+      },
+      {
+        "id": "v3",
+        "kind": "code",
+        "summary": "insertDept trusts parentId to compute ancestors.",
+        "filePath": "/workspace/repo/ruoyi-system/src/main/java/com/ruoyi/system/service/impl/SysDeptServiceImpl.java",
+        "line": 193,
+        "symbol": "SysDeptServiceImpl/insertDept",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The service loads deptMapper.selectDeptById(dept.getParentId()) and sets ancestors from that record before insert.",
+        "supports": [
+          "submitted parentId controls persisted lineage"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Confirms the downstream effect of the missing controller check."
+      },
+      {
+        "id": "v4",
+        "kind": "code",
+        "summary": "Sibling mutation paths do call checkDeptDataScope.",
+        "filePath": "/workspace/repo/ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysDeptController.java",
+        "line": 94,
+        "symbol": "SysDeptController/edit",
+        "command": null,
+        "artifactPath": null,
+        "observation": "Edit, editSave, and remove call deptService.checkDeptDataScope(deptId) before mutating or deleting.",
+        "supports": [
+          "create path is the inconsistent branch"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Strengthens the comparison against adjacent protected routes."
+      }
+    ],
+    "residualUncertainty": [
+      "Deployment-specific permission assignment for system:dept:add was not verified."
+    ],
+    "status": "completed"
+  }
+}

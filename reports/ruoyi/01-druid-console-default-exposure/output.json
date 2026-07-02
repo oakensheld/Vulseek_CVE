@@ -1,0 +1,83 @@
+{
+  "route": null,
+  "exit": false,
+  "output": {
+    "id": "4ad3d5d4",
+    "result": "true",
+    "summary": "The repository-shipped Druid profile is active by default, the stat servlet is enabled at /druid/* with an empty allowlist and checked-in credentials, and Shiro does not add a special /druid/* exemption.",
+    "confidence": 0.97,
+    "score": 8.6,
+    "reportPath": "/task/01_verify_report.md",
+    "runtimeSeconds": null,
+    "evidenceBundle": [
+      {
+        "id": "v1",
+        "kind": "code",
+        "summary": "The default application profile turns on the Druid runtime settings.",
+        "filePath": "/workspace/repo/ruoyi-admin/src/main/resources/application.yml",
+        "line": 62,
+        "symbol": null,
+        "command": null,
+        "artifactPath": null,
+        "observation": "`spring.profiles.active` is set to `druid` in the checked-in boot config.",
+        "supports": [
+          "summary"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Places the Druid configuration on the default boot path."
+      },
+      {
+        "id": "v2",
+        "kind": "code",
+        "summary": "The Druid stat servlet is enabled with no source-IP restriction and repository credentials.",
+        "filePath": "/workspace/repo/ruoyi-admin/src/main/resources/application-druid.yml",
+        "line": 44,
+        "symbol": null,
+        "command": null,
+        "artifactPath": null,
+        "observation": "`enabled: true`, blank `allow`, `url-pattern: /druid/*`, and `login-username` / `login-password` are defined in source.",
+        "supports": [
+          "summary"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Confirms the console exposure and static login values in the repo."
+      },
+      {
+        "id": "v3",
+        "kind": "code",
+        "summary": "The wall filter is configured to allow multi-statement SQL.",
+        "filePath": "/workspace/repo/ruoyi-admin/src/main/resources/application-druid.yml",
+        "line": 59,
+        "symbol": null,
+        "command": null,
+        "artifactPath": null,
+        "observation": "`wall.config.multi-statement-allow` is set to `true`.",
+        "supports": [
+          "summary"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Matches the candidate's broader Druid configuration claim."
+      },
+      {
+        "id": "v4",
+        "kind": "code",
+        "summary": "The Shiro chain uses a catch-all authenticated rule without a Druid exception.",
+        "filePath": "/workspace/repo/ruoyi-framework/src/main/java/com/ruoyi/framework/config/ShiroConfig.java",
+        "line": 342,
+        "symbol": "ShiroConfig/shiroFilterFactoryBean",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The final filter-chain entry is `/**` guarded by auth/session filters; `/druid/*` is not special-cased there.",
+        "supports": [
+          "summary"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Supports the claim that application auth does not carve out the Druid endpoint."
+      }
+    ],
+    "residualUncertainty": [
+      "I did not test a live deployment or inspect environment-specific overrides such as reverse-proxy IP filtering or externally supplied credentials."
+    ],
+    "status": "completed"
+  }
+}

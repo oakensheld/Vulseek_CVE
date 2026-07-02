@@ -1,0 +1,95 @@
+{
+  "id": "candidate-318b8c",
+  "functionId": null,
+  "title": "Role-user revoke endpoints skip role data-scope validation",
+  "description": "SysRoleController exposes cancelAuthUser and cancelAuthUserAll under system:role:edit, but these revoke paths forward userRole/roleId inputs directly to the service without the checkRoleDataScope call used by the grant path. That leaves role-user association removal dependent on permissions alone, rather than on the same role ownership/data-scope gate applied to other role mutations.",
+  "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysRoleController.java",
+  "line": 266,
+  "vulnerabilityType": "authorization bypass",
+  "confidence": 0.91,
+  "score": 0.9,
+  "claim": "The role authorization revoke actions do not enforce role data-scope checks before deleting sys_user_role rows, while the corresponding grant action does, so the revoke path is weaker than the surrounding role-management policy.",
+  "rootCauseKey": "role-user-revoke-missing-checkRoleDataScope",
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "code",
+      "summary": "cancelAuthUser deletes a role-user mapping without calling checkRoleDataScope on the supplied association.",
+      "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysRoleController.java",
+      "line": 266,
+      "symbol": "SysRoleController/cancelAuthUser",
+      "command": null,
+      "artifactPath": null,
+      "observation": "The endpoint requires system:role:edit and immediately forwards SysUserRole to roleService.deleteAuthUser.",
+      "supports": [
+        "request-supplied association reaches delete path",
+        "no local scope validation on revoke"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Shows the single-revoke path lacks the same check used elsewhere in the controller."
+    },
+    {
+      "id": "e2",
+      "kind": "code",
+      "summary": "cancelAuthUserAll behaves the same way for bulk revocation.",
+      "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysRoleController.java",
+      "line": 278,
+      "symbol": "SysRoleController/cancelAuthUserAll",
+      "command": null,
+      "artifactPath": null,
+      "observation": "The bulk revoke endpoint accepts roleId and userIds and calls roleService.deleteAuthUsers without a preceding checkRoleDataScope(roleId).",
+      "supports": [
+        "bulk revoke path also skips scope validation",
+        "same trust boundary as single revoke"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Confirms the omission is systematic, not limited to one handler."
+    },
+    {
+      "id": "e3",
+      "kind": "code",
+      "summary": "The grant path validates role scope before adding user-role mappings, which highlights the missing gate on revoke.",
+      "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysRoleController.java",
+      "line": 314,
+      "symbol": "SysRoleController/selectAuthUserAll",
+      "command": null,
+      "artifactPath": null,
+      "observation": "selectAuthUserAll calls roleService.checkRoleDataScope(roleId) before roleService.insertAuthUsers(roleId, userIds).",
+      "supports": [
+        "inconsistent authorization policy within the same feature",
+        "role scope is expected for association mutations"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Demonstrates the controller already knows to enforce scope for the symmetric grant operation."
+    },
+    {
+      "id": "e4",
+      "kind": "code",
+      "summary": "The service layer revocation methods are direct join-table deletes with no added authorization checks.",
+      "filePath": "ruoyi-system/src/main/java/com/ruoyi/system/service/impl/SysRoleServiceImpl.java",
+      "line": 377,
+      "symbol": "SysRoleServiceImpl/deleteAuthUser",
+      "command": null,
+      "artifactPath": null,
+      "observation": "deleteAuthUser and deleteAuthUsers forward the supplied identifiers to SysUserRoleMapper delete statements without examining the role's scope.",
+      "supports": [
+        "service layer does not compensate for controller omission",
+        "direct sink is sys_user_role deletion"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Confirms the controller is the last practical enforcement point."
+    }
+  ],
+  "attackerControl": "Authenticated role editor can supply roleId/userRole/userIds values in the revoke endpoints.",
+  "affectedSink": "sys_user_role deletions that remove role-to-user associations",
+  "preconditions": [
+    "Caller has system:role:edit permission.",
+    "Caller can reach the revoke endpoints for a role outside their scoped role set.",
+    "The target role/user IDs are known or enumerable."
+  ],
+  "quickDisproofAttempt": "If deployment policy only grants system:role:edit to administrators who are already trusted to manage every role, the practical impact is lower; the controller and service still do not enforce the same data-scope gate as the grant path.",
+  "needsFuzzing": false,
+  "needsManualAnalysis": true,
+  "status": "pending",
+  "currentStage": "analyzing"
+}

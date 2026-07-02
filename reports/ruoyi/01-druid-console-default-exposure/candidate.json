@@ -1,0 +1,77 @@
+{
+  "id": "candidate-a98214",
+  "functionId": null,
+  "title": "Druid console is enabled with no IP allowlist and default credentials",
+  "description": "The boot configuration turns on Druid's stat servlet, leaves the access allowlist blank, and embeds console credentials directly in source. It also enables the wall filter with multi-statement support. That combination creates a broad management-console boundary that should be reviewed for over-exposure and weak administrative protection.",
+  "filePath": "ruoyi-admin/src/main/resources/application-druid.yml",
+  "line": 44,
+  "vulnerabilityType": "exposed management console",
+  "confidence": 0.91,
+  "score": 0.88,
+  "claim": "The runtime security config exposes the Druid stat servlet at `/druid/*` without an IP allowlist and with hardcoded credentials, so the management console and SQL-monitoring surface rely on repository-defined defaults rather than environment-specific restriction.",
+  "rootCauseKey": "druid-console-enabled-with-default-credentials-and-no-ip-allowlist",
+  "targetId": "ruoyi-admin-security-config",
+  "targetKind": "security-config",
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "code",
+      "summary": "Druid stat servlet exposure is enabled and the allowlist is left blank.",
+      "filePath": "ruoyi-admin/src/main/resources/application-druid.yml",
+      "line": 44,
+      "symbol": null,
+      "command": null,
+      "artifactPath": null,
+      "observation": "`statViewServlet.enabled: true` is paired with an empty `allow:` field and `url-pattern: /druid/*`, so the console is not narrowed by source IP in the checked-in config.",
+      "supports": [
+        "claim"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Shows the management servlet is intentionally exposed and not IP-restricted."
+    },
+    {
+      "id": "e2",
+      "kind": "code",
+      "summary": "The console credentials are hardcoded in the repository configuration.",
+      "filePath": "ruoyi-admin/src/main/resources/application-druid.yml",
+      "line": 49,
+      "symbol": null,
+      "command": null,
+      "artifactPath": null,
+      "observation": "The config includes `login-username: ruoyi` and `login-password: 123456`, which means deployment security depends on those defaults being changed externally.",
+      "supports": [
+        "claim"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Raises confidence that the admin boundary is anchored to static source values rather than deployment-specific secrets."
+    },
+    {
+      "id": "e3",
+      "kind": "code",
+      "summary": "The SQL wall filter is configured to permit multi-statement queries.",
+      "filePath": "ruoyi-admin/src/main/resources/application-druid.yml",
+      "line": 59,
+      "symbol": null,
+      "command": null,
+      "artifactPath": null,
+      "observation": "`wall.config.multi-statement-allow: true` weakens Druid's SQL guardrails for the datasource layer and should be reviewed alongside the console exposure.",
+      "supports": [
+        "claim"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Adds a second config knob that broadens the management surface around SQL handling."
+    }
+  ],
+  "attackerControl": "A remote browser client can reach the Druid servlet; whether the console is protected depends on the checked-in credentials and any deployment-side overrides.",
+  "affectedSink": "Druid stat servlet and datasource SQL monitoring/administration endpoints exposed under `/druid/*`",
+  "preconditions": [
+    "the application is deployed with the checked-in Druid settings or equivalent values",
+    "the Druid stat servlet remains enabled",
+    "console credentials are not overridden with stronger deployment-specific values"
+  ],
+  "quickDisproofAttempt": "Verify that deployment infrastructure always overrides the Druid credentials and IP restrictions, and that the console is never reachable outside a trusted management network.",
+  "needsFuzzing": false,
+  "needsManualAnalysis": true,
+  "status": "pending",
+  "currentStage": "analyzing"
+}

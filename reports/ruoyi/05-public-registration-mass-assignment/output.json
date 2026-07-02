@@ -1,0 +1,119 @@
+{
+  "route": null,
+  "exit": false,
+  "output": {
+    "id": "f38fb62c",
+    "result": "true",
+    "summary": "The cited controller, service, and mapper code paths exist and materially support the analysis: `/register` binds `SysUser`, the service only normalizes a few fields, and the insert mapper persists several optional account attributes. The stock registration form submits a narrow field set, so the backend binding/persistence boundary is real.",
+    "confidence": 0.96,
+    "score": 0.91,
+    "reportPath": "/task/01_verify_report.md",
+    "runtimeSeconds": null,
+    "evidenceBundle": [
+      {
+        "id": "v1",
+        "kind": "code",
+        "summary": "POST `/register` binds `SysUser` directly and forwards it to the registration service after only checking the registration flag.",
+        "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysRegisterController.java",
+        "line": 35,
+        "symbol": "SysRegisterController/ajaxRegister",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The controller takes `SysUser user` as an argument and calls `registerService.register(user)` without narrowing the bound object.",
+        "supports": [
+          "The public endpoint is a direct object-binding sink.",
+          "Caller-supplied `SysUser` fields can reach the service layer."
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Strongly supports the claimed trust-boundary crossing."
+      },
+      {
+        "id": "v2",
+        "kind": "code",
+        "summary": "`BaseController` only installs a date binder and no input field allowlist.",
+        "filePath": "ruoyi-common/src/main/java/com/ruoyi/common/core/controller/BaseController.java",
+        "line": 40,
+        "symbol": "BaseController/initBinder",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The `@InitBinder` method registers a `Date` editor only; it does not restrict `SysUser` properties or disallow fields.",
+        "supports": [
+          "No server-side allowlist is visible in the shared MVC base controller.",
+          "Default binding behavior remains in effect for other fields."
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Supports the absence of a binder-level defense."
+      },
+      {
+        "id": "v3",
+        "kind": "code",
+        "summary": "Registration service normalizes only a few fields before persistence.",
+        "filePath": "ruoyi-framework/src/main/java/com/ruoyi/framework/shiro/service/SysRegisterService.java",
+        "line": 35,
+        "symbol": "SysRegisterService/register",
+        "command": null,
+        "artifactPath": null,
+        "observation": "`register()` checks captcha, login name, password length, and uniqueness, then sets `pwdUpdateDate`, `userName`, `salt`, and encrypted `password` before calling `registerUser(user)`.",
+        "supports": [
+          "The service does not clear or whitelist other writable `SysUser` properties.",
+          "Extra caller-supplied attributes can survive into the persistence path."
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Confirms the service layer does not narrow input beyond a few core fields."
+      },
+      {
+        "id": "v4",
+        "kind": "code",
+        "summary": "`registerUser()` only forces `userType` then inserts the same object.",
+        "filePath": "ruoyi-system/src/main/java/com/ruoyi/system/service/impl/SysUserServiceImpl.java",
+        "line": 239,
+        "symbol": "SysUserServiceImpl/registerUser",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The registration service does not assign roles or sanitize other fields before invoking `userMapper.insertUser(user)`.",
+        "supports": [
+          "The registration flow keeps the inbound object intact apart from `userType`.",
+          "No privilege assignment logic is present here."
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Shows the final service hop preserves attacker-influenced values."
+      },
+      {
+        "id": "v5",
+        "kind": "code",
+        "summary": "The insert mapper writes optional account columns when values are present.",
+        "filePath": "ruoyi-system/src/main/resources/mapper/system/SysUserMapper.xml",
+        "line": 208,
+        "symbol": "SysUserMapper/insertUser",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The insert statement conditionally includes `deptId`, `userType`, `email`, `avatar`, `phonenumber`, `sex`, `status`, and `remark` among other fields.",
+        "supports": [
+          "The persistence sink accepts more than username/password.",
+          "Caller-controlled fields can be stored in `sys_user`."
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Directly supports the persistence half of the analysis."
+      },
+      {
+        "id": "v6",
+        "kind": "code",
+        "summary": "The stock registration script submits only a small field set.",
+        "filePath": "ruoyi-admin/src/main/resources/static/ruoyi/register.js",
+        "line": 18,
+        "symbol": "register",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The browser AJAX payload includes only `loginName`, `password`, and `validateCode`.",
+        "supports": [
+          "The visible UI does not expose the optional backend-persisted `SysUser` fields.",
+          "Extra account attributes would require crafted request parameters."
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Confirms the browser form is narrower than the backend object binding."
+      }
+    ],
+    "residualUncertainty": [],
+    "status": "completed"
+  }
+}

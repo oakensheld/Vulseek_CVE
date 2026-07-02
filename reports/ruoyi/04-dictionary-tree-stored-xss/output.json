@@ -1,0 +1,102 @@
+{
+  "route": null,
+  "exit": false,
+  "output": {
+    "id": "89395e31",
+    "result": "true",
+    "summary": "The dictionary tree flow matches the analysis: `transDictName(...)` concatenates persisted `dictName` and `dictType` without escaping, `treeData()` returns those nodes to the browser, and the shared zTree wrapper enables HTML rendering for node names.",
+    "confidence": 0.98,
+    "score": 0.94,
+    "reportPath": "/task/01_verify_report.md",
+    "runtimeSeconds": null,
+    "evidenceBundle": [
+      {
+        "id": "v1",
+        "kind": "code",
+        "summary": "`selectDictTree(...)` copies the helper output into each zTree node name.",
+        "filePath": "ruoyi-system/src/main/java/com/ruoyi/system/service/impl/SysDictTypeServiceImpl.java",
+        "line": 235,
+        "symbol": "SysDictTypeServiceImpl/selectDictTree",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The method iterates persisted dictionary rows, filters on normal status, and sets `ztree.setName(transDictName(dict))`.",
+        "supports": [
+          "database content flows into tree labels",
+          "the helper output reaches the UI-facing model"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Connects the helper to the returned tree data."
+      },
+      {
+        "id": "v2",
+        "kind": "code",
+        "summary": "`transDictName(...)` concatenates raw dictionary fields into a markup-like string.",
+        "filePath": "ruoyi-system/src/main/java/com/ruoyi/system/service/impl/SysDictTypeServiceImpl.java",
+        "line": 253,
+        "symbol": "SysDictTypeServiceImpl/transDictName",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The helper returns `(\" + dictType.getDictName() + \")` plus `&nbsp;&nbsp;&nbsp;` and `dictType.getDictType()` with no escaping or encoding.",
+        "supports": [
+          "raw string concatenation",
+          "no server-side sanitization before render"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Primary source-side evidence for the HTML-label claim."
+      },
+      {
+        "id": "v3",
+        "kind": "code",
+        "summary": "`treeData()` exposes the tree model to the browser.",
+        "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysDictTypeController.java",
+        "line": 181,
+        "symbol": "SysDictTypeController/treeData",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The controller returns `dictTypeService.selectDictTree(new SysDictType())` directly as a JSON response.",
+        "supports": [
+          "the tree label data is returned to the client",
+          "the browser receives the unsanitized node names"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Shows the flow reaches the client rather than stopping server-side."
+      },
+      {
+        "id": "v4",
+        "kind": "code",
+        "summary": "The shared tree wrapper enables HTML rendering for node names.",
+        "filePath": "ruoyi-admin/src/main/resources/static/ruoyi/js/ry-ui.js",
+        "line": 1411,
+        "symbol": "$.tree.init",
+        "command": null,
+        "artifactPath": null,
+        "observation": "The default tree options set `view.nameIsHTML: true` before initializing zTree.",
+        "supports": [
+          "the client sink interprets node names as HTML",
+          "no automatic escaping occurs in the wrapper"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Confirms the browser-side rendering mode matches the analysis."
+      },
+      {
+        "id": "v5",
+        "kind": "code",
+        "summary": "`SysDictType` constrains `dictType` but not `dictName`.",
+        "filePath": "ruoyi-common/src/main/java/com/ruoyi/common/core/domain/entity/SysDictType.java",
+        "line": 45,
+        "symbol": "SysDictType",
+        "command": null,
+        "artifactPath": null,
+        "observation": "`dictType` has a regex pattern restriction, while `dictName` only has a length check.",
+        "supports": [
+          "dictName is the more practical injection source",
+          "the candidate's trigger/precondition framing is plausible"
+        ],
+        "contradicts": [],
+        "confidenceImpact": "Narrows the attacker-controlled field without refuting the HTML sink."
+      }
+    ],
+    "residualUncertainty": [],
+    "status": "completed"
+  }
+}

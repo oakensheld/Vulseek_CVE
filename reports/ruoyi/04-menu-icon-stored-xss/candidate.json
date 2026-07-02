@@ -1,0 +1,95 @@
+{
+  "id": "candidate-ed5b0c",
+  "functionId": null,
+  "title": "Menu icon is rendered into an HTML attribute without encoding",
+  "description": "Menu create and edit handlers persist attacker-controlled menu data, and the menu tree renderer later concatenates row.icon into an <i class=\"...\"> attribute inside HTML. That creates a stored XSS candidate if an icon value can contain quote characters or other attribute-breaking content.",
+  "filePath": "ruoyi-admin/src/main/resources/templates/system/menu/menu.html",
+  "line": 85,
+  "vulnerabilityType": "stored-xss",
+  "confidence": 0.78,
+  "score": 7.2,
+  "claim": "Attacker-controlled menu icon data is persisted by the admin CRUD surface and later injected into a raw HTML attribute in the menu tree formatter without context-aware escaping.",
+  "rootCauseKey": "html-attribute-injection-unescaped-data",
+  "targetId": "ruoyi-admin-menu-management",
+  "targetKind": "controller-action",
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "code",
+      "summary": "The menu tree formatter concatenates row.icon directly into the class attribute and returns the result as raw HTML.",
+      "filePath": "ruoyi-admin/src/main/resources/templates/system/menu/menu.html",
+      "line": 85,
+      "symbol": null,
+      "command": null,
+      "artifactPath": null,
+      "observation": "return '<i class=\"' + row.icon + '\"></i> <span class=\"nav-label\">' + row.menuName + '</span>';",
+      "supports": [
+        "row.icon reaches an HTML attribute sink without encoding",
+        "the renderer emits raw HTML rather than text"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Strongly supports a stored XSS candidate at the render sink."
+    },
+    {
+      "id": "e2",
+      "kind": "code",
+      "summary": "Create and edit handlers accept validated SysMenu input and persist it after only checking name uniqueness.",
+      "filePath": "ruoyi-admin/src/main/java/com/ruoyi/web/controller/system/SysMenuController.java",
+      "line": 107,
+      "symbol": "SysMenuController/addSave",
+      "command": null,
+      "artifactPath": null,
+      "observation": "public AjaxResult addSave(@Validated SysMenu menu) { ... return toAjax(menuService.insertMenu(menu)); }",
+      "supports": [
+        "attacker-controlled menu fields can be stored",
+        "no icon-specific output encoding is performed here"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Shows the source side of the source-to-sink path."
+    },
+    {
+      "id": "e3",
+      "kind": "code",
+      "summary": "The XSS filter only wraps non-GET/DELETE requests and applies generic cleaning to parameters.",
+      "filePath": "ruoyi-common/src/main/java/com/ruoyi/common/xss/XssFilter.java",
+      "line": 53,
+      "symbol": "XssFilter/doFilter",
+      "command": null,
+      "artifactPath": null,
+      "observation": "XssHttpServletRequestWrapper xssRequest = new XssHttpServletRequestWrapper((HttpServletRequest) request);",
+      "supports": [
+        "request parameters are normalized generically rather than escaped per output context",
+        "the sink still needs a separate HTML-encoding check"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Suggests the upstream filter is not obviously sufficient to neutralize attribute-context output."
+    },
+    {
+      "id": "e4",
+      "kind": "code",
+      "summary": "The request wrapper cleans parameter values through EscapeUtil.clean before controller binding.",
+      "filePath": "ruoyi-common/src/main/java/com/ruoyi/common/xss/XssHttpServletRequestWrapper.java",
+      "line": 33,
+      "symbol": "XssHttpServletRequestWrapper/getParameterValues",
+      "command": null,
+      "artifactPath": null,
+      "observation": "escapseValues[i] = EscapeUtil.clean(values[i]).trim();",
+      "supports": [
+        "upstream sanitization exists but is not clearly context-safe for HTML attributes"
+      ],
+      "contradicts": [],
+      "confidenceImpact": "Leaves residual uncertainty about whether the icon payload can still break out of the attribute."
+    }
+  ],
+  "attackerControl": "An actor who can create or edit menu entries and set the icon field can influence the rendered HTML for the menu tree.",
+  "affectedSink": "Admin menu tree HTML formatter in the menu management page.",
+  "preconditions": [
+    "The attacker has access to the menu create or edit action guarded by system:menu:add or system:menu:edit",
+    "The stored icon value is later rendered in the menu tree table"
+  ],
+  "quickDisproofAttempt": "Verify whether EscapeUtil.clean strips or encodes quotes well enough to prevent attribute breakout, and whether any later layer HTML-escapes row.icon before insertion.",
+  "needsFuzzing": false,
+  "needsManualAnalysis": true,
+  "status": "pending",
+  "currentStage": "analyzing"
+}
